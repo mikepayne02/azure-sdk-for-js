@@ -400,10 +400,19 @@ export function collectionConfigurationInfoSerializer(item: CollectionConfigurat
 }
 
 export function collectionConfigurationInfoDeserializer(item: any): CollectionConfigurationInfo {
+  // The Live Metrics (QuickPulse) service legitimately responds with HTTP 200
+  // and an empty body when no portal session is actively subscribed (the
+  // `x-ms-qps-subscribed: false` case). The underlying HTTP runtime then
+  // surfaces `result.body` as `undefined`, and without these guards every
+  // call site crashes with `TypeError: Cannot read properties of undefined
+  // (reading 'ETag')`. Treat a missing body as "no collection configuration."
+  if (!item) {
+    return { eTag: "", metrics: [], documentStreams: [], quotaInfo: undefined };
+  }
   return {
-    eTag: item["ETag"],
-    metrics: derivedMetricInfoArrayDeserializer(item["Metrics"]),
-    documentStreams: documentStreamInfoArrayDeserializer(item["DocumentStreams"]),
+    eTag: item["ETag"] ?? "",
+    metrics: derivedMetricInfoArrayDeserializer(item["Metrics"] ?? []),
+    documentStreams: documentStreamInfoArrayDeserializer(item["DocumentStreams"] ?? []),
     quotaInfo: !item["QuotaInfo"]
       ? item["QuotaInfo"]
       : quotaConfigurationInfoDeserializer(item["QuotaInfo"]),

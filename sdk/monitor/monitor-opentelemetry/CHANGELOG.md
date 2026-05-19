@@ -2,6 +2,10 @@
 
 ## 1.19.0 (Unreleased)
 
+### Bugs Fixed
+
+- Fixed silent Live Metrics outage when no portal session is actively subscribed. The QuickPulse service responds to `isSubscribed` / `publish` with `HTTP 200` and an empty response body whenever `x-ms-qps-subscribed` is `false`, which the HTTP runtime deserializes as `undefined`. The generated `collectionConfigurationInfoDeserializer` then threw `TypeError: Cannot read properties of undefined (reading 'ETag')` on every ping cycle. `QuickpulseSender` swallowed the error at `diag.info` severity, so Live Metrics silently never registered. The deserializer now treats a missing body as an empty configuration. (Same root-cause family as Azure/azure-sdk-for-js#37632 in `@azure/ai-projects`.)
+
 ### Other Changes
 
 - Updated OpenTelemetry experimental dependencies from `^0.217.0` to `^0.218.0` (`@opentelemetry/api-logs`, `@opentelemetry/instrumentation`, `@opentelemetry/instrumentation-http`, `@opentelemetry/sdk-logs`, `@opentelemetry/sdk-node`, `@opentelemetry/exporter-metrics-otlp-http`, `@opentelemetry/exporter-trace-otlp-http`). The `otlp-transformer` in this release replaces its `protobufjs` dependency with a custom serializer, resolving related `npm audit` advisories.
