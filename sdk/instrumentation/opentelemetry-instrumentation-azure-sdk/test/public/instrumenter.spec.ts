@@ -9,7 +9,7 @@ import type { OpenTelemetrySpanWrapper } from "../../src/spanWrapper.js";
 import type { Span } from "@opentelemetry/sdk-trace-base";
 import { environmentCache } from "../../src/configuration.js";
 import { inMemoryExporter } from "./util/setup.js";
-import { isTracingSuppressed } from "@opentelemetry/core";
+import { isTracingSuppressed, suppressTracing } from "@opentelemetry/core";
 
 function unwrap(span: TracingSpan): Span {
   return (span as OpenTelemetrySpanWrapper).unwrap() as Span;
@@ -191,6 +191,36 @@ describe("OpenTelemetryInstrumenter", () => {
         const links = unwrap(span).links;
         assert.equal(links.length, 1);
         assert.deepEqual(links[0].context, trace.getSpan(linkedContext!)?.spanContext());
+      });
+    });
+
+    describe("when the active context has tracing suppressed", () => {
+      it("returns a non-recording span", () => {
+        const suppressedContext = suppressTracing(context.active());
+
+        const { span } = instrumenter.startSpan("test", {
+          tracingContext: suppressedContext,
+          packageName,
+          packageVersion,
+        });
+
+        assert.isFalse(span.isRecording());
+        assert.lengthOf(inMemoryExporter.getFinishedSpans(), 0);
+      });
+
+      it("returns a non-recording span when no context is explicitly passed", () => {
+        const suppressedContext = suppressTracing(context.active());
+
+        context.with(suppressedContext, () => {
+          const { span } = instrumenter.startSpan("test", {
+            packageName,
+            packageVersion,
+          });
+
+          assert.isFalse(span.isRecording());
+        });
+
+        assert.lengthOf(inMemoryExporter.getFinishedSpans(), 0);
       });
     });
 

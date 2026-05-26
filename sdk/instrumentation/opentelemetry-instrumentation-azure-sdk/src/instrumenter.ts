@@ -15,7 +15,11 @@ import type {
   TracingContext,
   TracingSpan,
 } from "@azure/core-tracing";
-import { W3CTraceContextPropagator, suppressTracing } from "@opentelemetry/core";
+import {
+  W3CTraceContextPropagator,
+  isTracingSuppressed,
+  suppressTracing,
+} from "@opentelemetry/core";
 
 import { OpenTelemetrySpanWrapper } from "./spanWrapper.js";
 import { envVarToBoolean } from "./configuration.js";
@@ -32,8 +36,14 @@ export class OpenTelemetryInstrumenter implements Instrumenter {
     let ctx = spanOptions?.tracingContext || context.active();
     let span: Span;
 
-    if (envVarToBoolean("AZURE_TRACING_DISABLED")) {
-      // disable only our spans but not any downstream spans
+    if (envVarToBoolean("AZURE_TRACING_DISABLED") || isTracingSuppressed(ctx)) {
+      // disable our span if the env-var opt-out is set, or if an upstream
+      // caller has wrapped this work in `suppressTracing(context)` -- the
+      // canonical OpenTelemetry pattern for "do not trace work inside this
+      // block". Without this check, suppressed contexts still produce spans
+      // here, which breaks consumers like `@azure/monitor-opentelemetry`
+      // whose internal QuickPulse client wraps its self-traffic in exactly
+      // this pattern to keep it out of customer telemetry.
       span = trace.wrapSpanContext(INVALID_SPAN_CONTEXT);
     } else {
       // Create our span

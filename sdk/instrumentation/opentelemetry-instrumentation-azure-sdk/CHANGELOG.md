@@ -1,5 +1,11 @@
 # Release History
 
+## 1.0.1 (Unreleased)
+
+### Bugs Fixed
+
+- `OpenTelemetryInstrumenter.startSpan` now checks `isTracingSuppressed(context)` and returns a non-recording span when an upstream caller has wrapped the work in `suppressTracing(context)`. Previously the instrumenter only honored the `AZURE_TRACING_DISABLED` and `AZURE_HTTP_TRACING_CHILDREN_DISABLED` env-var opt-outs, ignoring the canonical OpenTelemetry suppression pattern. This caused Azure SDK pipeline calls made inside a `suppressTracing` block (e.g. `@azure/monitor-opentelemetry`'s internal QuickPulse pings) to still produce dependency spans in customer telemetry.
+
 ## 1.0.0 (2026-05-05)
 
 ### Features Added
